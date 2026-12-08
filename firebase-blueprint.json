@@ -1,0 +1,397 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator or teacher account for managing curriculum and parent reports.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "teacher"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "AdminAllowlistEntry": {
+      "title": "AdminAllowlistEntry",
+      "description": "Authorized administrator or teacher email allowlist entry.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "teacher"]
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "displayName", "role", "addedByUid", "createdAt"]
+    },
+    "GradeSection": {
+      "title": "GradeSection",
+      "description": "Curriculum configuration and external resources for Grades 4 through 9.",
+      "type": "object",
+      "properties": {
+        "gradeNumber": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "focusArea": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "accentColor": {
+          "type": "string",
+          "enum": ["cyan", "blue", "purple"]
+        },
+        "externalResources": {
+          "type": "array"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gradeNumber", "title", "subtitle", "description", "focusArea", "accentColor", "externalResources", "updatedBy", "updatedAt"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Educational content item (lesson, video, simulator, worksheet, or download) for grades 4-9.",
+      "type": "object",
+      "properties": {
+        "grade": { "type": "integer" },
+        "category": {
+          "type": "string",
+          "enum": ["lesson", "video", "simulator", "worksheet", "download"]
+        },
+        "topic": { "type": "string", "maxLength": 100 },
+        "objectives": { "type": "array" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "durationMinutes": { "type": "integer" },
+        "xpReward": { "type": "integer" },
+        "difficulty": { "type": "string", "enum": ["Анхан", "Дунд", "Ахисан"] },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "downloadUrl": { "type": "string", "maxLength": 1000 },
+        "downloadLabel": { "type": "string", "maxLength": 120 },
+        "externalUrl": { "type": "string", "maxLength": 1000 },
+        "externalPlatform": { "type": "string", "maxLength": 60 },
+        "simulatorId": { "type": "string", "maxLength": 80 },
+        "published": { "type": "boolean" },
+        "orderIndex": { "type": "integer" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["grade", "category", "title", "summary", "content", "durationMinutes", "xpReward", "difficulty", "published", "orderIndex", "authorUid", "createdAt", "updatedAt"]
+    },
+    "MaterialItem": {
+      "title": "MaterialItem",
+      "description": "Additional study materials library supporting PDF, DOC, DOCX, PPT, PPTX, images, videos, ZIP, external links, and downloadable resources.",
+      "type": "object",
+      "properties": {
+        "grade": { "type": "integer" },
+        "subject": { "type": "string", "maxLength": 100 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "fileType": {
+          "type": "string",
+          "enum": ["PDF", "DOC", "DOCX", "PPT", "PPTX", "IMAGE", "VIDEO", "ZIP", "LINK", "DOWNLOAD"]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "uploadDate": { "type": "string", "minLength": 4, "maxLength": 30 },
+        "published": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["grade", "topic", "fileType", "title", "description", "url", "uploadDate", "published", "authorUid", "createdAt", "updatedAt"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "Interactive self-assessment quiz supporting multiple choice, multiple select, true/false, short answer, and fill-in-the-blank.",
+      "type": "object",
+      "properties": {
+        "grade": { "type": "integer" },
+        "subject": { "type": "string", "maxLength": 100 },
+        "topic": { "type": "string", "maxLength": 100 },
+        "difficulty": { "type": "string", "enum": ["Анхан", "Дунд", "Ахисан"] },
+        "timeLimitMinutes": { "type": "integer" },
+        "passingScorePercent": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "xpReward": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "questions": { "type": "array" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["grade", "title", "description", "xpReward", "published", "questions", "authorUid", "createdAt", "updatedAt"]
+    },
+    "ChallengeItem": {
+      "title": "ChallengeItem",
+      "description": "Gaming-style challenge hub item supporting interactive questions, external coding activities, and practical self-checked assignments.",
+      "type": "object",
+      "properties": {
+        "grade": { "type": "integer" },
+        "category": {
+          "type": "string",
+          "enum": ["coding", "scratch", "codeorg", "blockly", "logic", "knowledge", "practical", "creative"]
+        },
+        "challengeFormat": {
+          "type": "string",
+          "enum": ["interactive", "external", "practical"]
+        },
+        "difficulty": { "type": "string", "enum": ["Анхан", "Дунд", "Ахисан"] },
+        "estimatedMinutes": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "shortDescription": { "type": "string", "maxLength": 400 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "instructions": { "type": "string", "maxLength": 4000 },
+        "objectives": { "type": "array" },
+        "steps": { "type": "array" },
+        "starterCode": { "type": "string", "maxLength": 2000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "externalUrl": { "type": "string", "maxLength": 1000 },
+        "externalPlatform": { "type": "string", "maxLength": 60 },
+        "resourceUrl": { "type": "string", "maxLength": 1000 },
+        "resourceLabel": { "type": "string", "maxLength": 120 },
+        "expectedResult": { "type": "string", "maxLength": 1000 },
+        "hints": { "type": "array" },
+        "answerType": { "type": "string", "enum": ["choice", "text"] },
+        "options": { "type": "array" },
+        "correctAnswer": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "explanation": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "xpReward": { "type": "integer" },
+        "badgeName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "isDaily": { "type": "boolean" },
+        "isWeekly": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["grade", "category", "difficulty", "title", "prompt", "hints", "answerType", "correctAnswer", "explanation", "xpReward", "badgeName", "published", "authorUid", "createdAt", "updatedAt"]
+    },
+    "ParentReport": {
+      "title": "ParentReport",
+      "description": "Admin-imported Code.org student progress report. Never publicly readable; served via trusted server verification after SHA-256 access code lookup.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentUsername": { "type": "string", "maxLength": 100 },
+        "grade": { "type": "integer" },
+        "classGroup": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "courseName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "activities": { "type": "array" },
+        "completedCount": { "type": "integer" },
+        "incompleteCount": { "type": "integer" },
+        "progressPercent": { "type": "integer" },
+        "lastActivityDate": { "type": "string", "maxLength": 40 },
+        "teacherNote": { "type": "string", "maxLength": 600 },
+        "activeCodeHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "codeHint": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "revoked": { "type": "boolean" },
+        "importedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "studentName",
+        "studentUsername",
+        "grade",
+        "classGroup",
+        "courseName",
+        "activities",
+        "completedCount",
+        "incompleteCount",
+        "progressPercent",
+        "lastActivityDate",
+        "teacherNote",
+        "activeCodeHash",
+        "codeHint",
+        "revoked",
+        "importedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ParentAccessCode": {
+      "title": "ParentAccessCode",
+      "description": "SHA-256 hashed parent access codes mapped to a single reportId with immediate revocation state.",
+      "type": "object",
+      "properties": {
+        "codeHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "reportId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "codeHint": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "grade": { "type": "integer" },
+        "revoked": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "codeHash",
+        "reportId",
+        "codeHint",
+        "grade",
+        "revoked",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Publicly readable school branding, academic year, grade availability, and homepage announcement config.",
+      "type": "object",
+      "properties": {
+        "schoolName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "schoolLogoUrl": { "type": "string", "maxLength": 1000 },
+        "academicYear": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "enabledGrades": { "type": "array" },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementTitle": { "type": "string", "maxLength": 120 },
+        "announcementText": { "type": "string", "maxLength": 600 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "schoolName",
+        "schoolLogoUrl",
+        "academicYear",
+        "enabledGrades",
+        "announcementEnabled",
+        "announcementTitle",
+        "announcementText",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator and teacher role records by UID."
+    },
+    "/adminAllowlist/{emailId}": {
+      "schema": { "$ref": "#/entities/AdminAllowlistEntry" },
+      "description": "Authorized administrator email allowlist."
+    },
+    "/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/GradeSection" },
+      "description": "Public grade section metadata for Grades 4 to 9."
+    },
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/Lesson" },
+      "description": "Lessons, videos, simulators, worksheets, and downloads."
+    },
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/MaterialItem" },
+      "description": "Additional study materials library across Grades 4-9."
+    },
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/Quiz" },
+      "description": "Self-assessment quizzes evaluated locally."
+    },
+    "/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/ChallengeItem" },
+      "description": "Challenge Center tasks and puzzles."
+    },
+    "/parentReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ParentReport" },
+      "description": "Admin-only Code.org progress reports served exclusively via server-side access-code verification."
+    },
+    "/parentAccessCodes/{codeHash}": {
+      "schema": { "$ref": "#/entities/ParentAccessCode" },
+      "description": "Admin-only SHA-256 hashed parent access codes supporting revocation and regeneration."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Site-wide branding, academic year, enabled grades, and announcement settings (get on siteConfig only)."
+    }
+  }
+}

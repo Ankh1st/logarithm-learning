@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Rubik", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #172033;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #172033;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Vibrant light EdTech + Gaming subtle mesh & coordinate backdrop */
+.bg-arena-grid {
+  background-color: #f8fafc;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(124, 58, 237, 0.1) 0%, transparent 40%),
+    radial-gradient(circle at 88% 15%, rgba(6, 182, 212, 0.12) 0%, transparent 38%),
+    radial-gradient(circle at 68% 85%, rgba(236, 72, 153, 0.08) 0%, transparent 35%),
+    linear-gradient(to right, rgba(124, 58, 237, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(6, 182, 212, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+}
+
+/* Crisp light surface card with single-elevation soft shadow & subtle colorful accent glow on hover */
+.arena-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 8px 24px -12px rgba(23, 32, 51, 0.08);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.arena-card:hover {
+  border-color: rgba(124, 58, 237, 0.32);
+  box-shadow: 0 16px 36px -14px rgba(124, 58, 237, 0.16), 0 8px 20px -12px rgba(6, 182, 212, 0.14);
+}
+
+/* Vibrant gradient action buttons */
+.btn-gradient-primary {
+  background: linear-gradient(135deg, #7c3aed 0%, #2563eb 55%, #06b6d4 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 24px -8px rgba(124, 58, 237, 0.42);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease;
+}
+
+.btn-gradient-primary:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px -8px rgba(124, 58, 237, 0.5);
+}
+
+.btn-gradient-challenge {
+  background: linear-gradient(135deg, #ec4899 0%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 22px -8px rgba(236, 72, 153, 0.38);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease;
+}
+
+.btn-gradient-challenge:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 26px -8px rgba(236, 72, 153, 0.46);
+}
+
+/* Lightweight compositor-only background float animation */
+@keyframes floatShape {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(3deg);
+  }
+}
+
+.animate-float-slow {
+  animation: floatShape 7s ease-in-out infinite;
+}
+
+.animate-float-slower {
+  animation: floatShape 10s ease-in-out infinite reverse;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .arena-card,
+  .btn-gradient-primary,
+  .btn-gradient-challenge {
+    transition: none;
+  }
+  .animate-float-slow,
+  .animate-float-slower {
+    animation: none;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #172033 !important;
+  }
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  .print-only-container {
+    position: static !important;
+    background: #ffffff !important;
+    color: #172033 !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}

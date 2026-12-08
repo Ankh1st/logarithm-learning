@@ -1,0 +1,555 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(emailId) {
+      return emailId is string && emailId.size() >= 3 && emailId.size() <= 200 && emailId.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isValidSha256(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'ankhbayar2nk6@moes.edu.mn';
+    }
+
+    function isAllowlistedEmail() {
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/adminAllowlist/$(request.auth.token.email.lower()));
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || isAllowlistedEmail() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalUrl(data, key) {
+      return !(key in data) || (data[key] is string && data[key].size() <= 1000);
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminUser(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.uid is string && data.uid == adminUid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['admin', 'teacher'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminAllowlist(data, emailId) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'addedByUid', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'displayName', 'role', 'addedByUid', 'createdAt']) &&
+        data.email is string && data.email == emailId && isValidEmailId(emailId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['admin', 'teacher'] &&
+        data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGradeSection(data) {
+      return data.keys().hasAll([
+          'gradeNumber', 'title', 'subtitle', 'description',
+          'focusArea', 'accentColor', 'externalResources', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'gradeNumber', 'title', 'subtitle', 'description',
+          'focusArea', 'accentColor', 'externalResources', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.gradeNumber is int && data.gradeNumber >= 4 && data.gradeNumber <= 9 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 200 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 1000 &&
+        data.focusArea is string && data.focusArea.size() >= 1 && data.focusArea.size() <= 120 &&
+        data.accentColor in ['cyan', 'blue', 'purple'] &&
+        data.externalResources is list && data.externalResources.size() <= 10 &&
+        (data.externalResources.size() == 0 || data.externalResources[0] is map) &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidLesson(data) {
+      return data.keys().hasAll([
+          'grade', 'category', 'title', 'summary', 'content',
+          'durationMinutes', 'xpReward', 'difficulty', 'published',
+          'orderIndex', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'grade', 'category', 'topic', 'objectives', 'title', 'summary', 'content',
+          'durationMinutes', 'xpReward', 'difficulty', 'published',
+          'orderIndex', 'authorUid', 'createdAt', 'updatedAt',
+          'imageUrl', 'videoUrl', 'downloadUrl', 'downloadLabel',
+          'externalUrl', 'externalPlatform', 'simulatorId'
+        ]) &&
+        data.grade is int && data.grade >= 4 && data.grade <= 9 &&
+        data.category in ['lesson', 'video', 'simulator', 'worksheet', 'download'] &&
+        isValidOptionalString(data, 'topic', 100) &&
+        (!('objectives' in data) || (data.objectives is list && data.objectives.size() <= 15 && (data.objectives.size() == 0 || data.objectives[0] is string))) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 20000 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 300 &&
+        data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 1000 &&
+        data.difficulty in ['Анхан', 'Дунд', 'Ахисан'] &&
+        data.published is bool &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 1000 &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isValidOptionalUrl(data, 'imageUrl') &&
+        isValidOptionalUrl(data, 'videoUrl') &&
+        isValidOptionalUrl(data, 'downloadUrl') &&
+        isValidOptionalString(data, 'downloadLabel', 120) &&
+        isValidOptionalUrl(data, 'externalUrl') &&
+        isValidOptionalString(data, 'externalPlatform', 60) &&
+        isValidOptionalString(data, 'simulatorId', 80);
+    }
+
+    function isValidMaterial(data) {
+      return data.keys().hasAll([
+          'grade', 'topic', 'fileType', 'title', 'description',
+          'url', 'uploadDate', 'published', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'grade', 'subject', 'topic', 'fileType', 'title', 'description',
+          'url', 'thumbnailUrl', 'uploadDate', 'published', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.grade is int && data.grade >= 4 && data.grade <= 9 &&
+        isValidOptionalString(data, 'subject', 100) &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 100 &&
+        data.fileType in ['PDF', 'DOC', 'DOCX', 'PPT', 'PPTX', 'IMAGE', 'VIDEO', 'ZIP', 'LINK', 'DOWNLOAD'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 800 &&
+        data.url is string && data.url.size() >= 1 && data.url.size() <= 1000 &&
+        isValidOptionalUrl(data, 'thumbnailUrl') &&
+        data.uploadDate is string && data.uploadDate.size() >= 4 && data.uploadDate.size() <= 30 &&
+        data.published is bool &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuiz(data) {
+      return data.keys().hasAll([
+          'grade', 'title', 'description', 'xpReward', 'published',
+          'questions', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'grade', 'subject', 'topic', 'difficulty', 'timeLimitMinutes', 'passingScorePercent',
+          'title', 'description', 'xpReward', 'published',
+          'questions', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.grade is int && data.grade >= 4 && data.grade <= 9 &&
+        isValidOptionalString(data, 'subject', 100) &&
+        isValidOptionalString(data, 'topic', 100) &&
+        (!('difficulty' in data) || data.difficulty in ['Анхан', 'Дунд', 'Ахисан']) &&
+        (!('timeLimitMinutes' in data) || (data.timeLimitMinutes is int && data.timeLimitMinutes >= 0 && data.timeLimitMinutes <= 180)) &&
+        (!('passingScorePercent' in data) || (data.passingScorePercent is int && data.passingScorePercent >= 10 && data.passingScorePercent <= 100)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 500 &&
+        data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 1000 &&
+        data.published is bool &&
+        data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 200 &&
+        data.questions[0] is map &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChallenge(data) {
+      return data.keys().hasAll([
+          'grade', 'category', 'difficulty', 'title', 'prompt',
+          'hints', 'answerType', 'correctAnswer', 'explanation',
+          'xpReward', 'badgeName', 'published', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'grade', 'category', 'challengeFormat', 'difficulty', 'estimatedMinutes',
+          'title', 'shortDescription', 'prompt', 'instructions', 'objectives', 'steps',
+          'starterCode', 'imageUrl', 'videoUrl', 'externalUrl', 'externalPlatform',
+          'resourceUrl', 'resourceLabel', 'expectedResult',
+          'hints', 'answerType', 'options', 'correctAnswer',
+          'explanation', 'xpReward', 'badgeName', 'isDaily', 'isWeekly',
+          'published', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.grade is int && data.grade >= 4 && data.grade <= 9 &&
+        data.category in ['coding', 'scratch', 'codeorg', 'blockly', 'logic', 'knowledge', 'practical', 'creative'] &&
+        (!('challengeFormat' in data) || data.challengeFormat in ['interactive', 'external', 'practical']) &&
+        data.difficulty in ['Анхан', 'Дунд', 'Ахисан'] &&
+        (!('estimatedMinutes' in data) || (data.estimatedMinutes is int && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 300)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        isValidOptionalString(data, 'shortDescription', 400) &&
+        data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 3000 &&
+        isValidOptionalString(data, 'instructions', 4000) &&
+        (!('objectives' in data) || (data.objectives is list && data.objectives.size() <= 15 && (data.objectives.size() == 0 || data.objectives[0] is string))) &&
+        (!('steps' in data) || (data.steps is list && data.steps.size() <= 20 && (data.steps.size() == 0 || data.steps[0] is string))) &&
+        isValidOptionalString(data, 'starterCode', 2000) &&
+        isValidOptionalUrl(data, 'imageUrl') &&
+        isValidOptionalUrl(data, 'videoUrl') &&
+        isValidOptionalUrl(data, 'externalUrl') &&
+        isValidOptionalString(data, 'externalPlatform', 60) &&
+        isValidOptionalUrl(data, 'resourceUrl') &&
+        isValidOptionalString(data, 'resourceLabel', 120) &&
+        isValidOptionalString(data, 'expectedResult', 1000) &&
+        data.hints is list && data.hints.size() <= 5 &&
+        (data.hints.size() == 0 || data.hints[0] is string) &&
+        data.answerType in ['choice', 'text'] &&
+        (!('options' in data) || (data.options is list && data.options.size() <= 6 && (data.options.size() == 0 || data.options[0] is string))) &&
+        data.correctAnswer is string && data.correctAnswer.size() >= 1 && data.correctAnswer.size() <= 300 &&
+        data.explanation is string && data.explanation.size() >= 1 && data.explanation.size() <= 1000 &&
+        data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 500 &&
+        data.badgeName is string && data.badgeName.size() >= 1 && data.badgeName.size() <= 60 &&
+        (!('isDaily' in data) || data.isDaily is bool) &&
+        (!('isWeekly' in data) || data.isWeekly is bool) &&
+        data.published is bool &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParentReport(data, reportId) {
+      return data.keys().hasAll([
+          'id', 'studentName', 'studentUsername', 'grade', 'classGroup', 'courseName',
+          'activities', 'completedCount', 'incompleteCount', 'progressPercent',
+          'lastActivityDate', 'teacherNote', 'activeCodeHash', 'codeHint',
+          'revoked', 'importedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'studentName', 'studentUsername', 'grade', 'classGroup', 'courseName',
+          'activities', 'completedCount', 'incompleteCount', 'progressPercent',
+          'lastActivityDate', 'teacherNote', 'activeCodeHash', 'codeHint',
+          'revoked', 'importedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == reportId && isValidId(reportId) &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120 &&
+        data.studentUsername is string && data.studentUsername.size() <= 100 &&
+        data.grade is int && data.grade >= 4 && data.grade <= 9 &&
+        data.classGroup is string && data.classGroup.size() >= 1 && data.classGroup.size() <= 40 &&
+        data.courseName is string && data.courseName.size() >= 1 && data.courseName.size() <= 120 &&
+        data.activities is list && data.activities.size() <= 100 &&
+        (data.activities.size() == 0 || data.activities[0] is map) &&
+        data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 1000 &&
+        data.incompleteCount is int && data.incompleteCount >= 0 && data.incompleteCount <= 1000 &&
+        data.progressPercent is int && data.progressPercent >= -1 && data.progressPercent <= 100 &&
+        data.lastActivityDate is string && data.lastActivityDate.size() <= 40 &&
+        data.teacherNote is string && data.teacherNote.size() <= 600 &&
+        isValidSha256(data.activeCodeHash) &&
+        data.codeHint is string && data.codeHint.size() >= 6 && data.codeHint.size() <= 24 &&
+        data.revoked is bool &&
+        data.importedByUid is string && data.importedByUid.size() >= 1 && data.importedByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParentAccessCode(data, docHash) {
+      return data.keys().hasAll([
+          'codeHash', 'reportId', 'codeHint', 'grade',
+          'revoked', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'codeHash', 'reportId', 'codeHint', 'grade',
+          'revoked', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.codeHash is string && data.codeHash == docHash && isValidSha256(docHash) &&
+        isValidId(data.reportId) &&
+        data.codeHint is string && data.codeHint.size() >= 6 && data.codeHint.size() <= 24 &&
+        data.grade is int && data.grade >= 4 && data.grade <= 9 &&
+        data.revoked is bool &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'schoolName', 'schoolLogoUrl', 'academicYear', 'enabledGrades',
+          'announcementEnabled', 'announcementTitle', 'announcementText',
+          'updatedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolName', 'schoolLogoUrl', 'academicYear', 'enabledGrades',
+          'announcementEnabled', 'announcementTitle', 'announcementText',
+          'updatedByUid', 'updatedAt'
+        ]) &&
+        data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 120 &&
+        data.schoolLogoUrl is string && data.schoolLogoUrl.size() <= 1000 &&
+        data.academicYear is string && data.academicYear.size() >= 1 && data.academicYear.size() <= 40 &&
+        data.enabledGrades is list && data.enabledGrades.size() >= 1 && data.enabledGrades.size() <= 6 &&
+        data.enabledGrades[0] is int && data.enabledGrades[0] >= 4 && data.enabledGrades[0] <= 9 &&
+        data.announcementEnabled is bool &&
+        data.announcementTitle is string && data.announcementTitle.size() <= 120 &&
+        data.announcementText is string && data.announcementText.size() <= 600 &&
+        data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Admins collection (UID-keyed)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (
+        isAdmin() || (isVerifiedUser() && request.auth.uid == adminUid)
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) &&
+        isAdmin() &&
+        isValidAdminUser(incoming(), adminUid) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(adminUid) &&
+        isAdmin() &&
+        isValidAdminUser(incoming(), adminUid) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uid == existing().uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'email']);
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // 1b. Admin Email Allowlist (email-keyed)
+    match /adminAllowlist/{emailId} {
+      allow get: if isValidEmailId(emailId) && (
+        isAdmin() || (isVerifiedUser() && request.auth.token.email is string && request.auth.token.email.lower() == emailId)
+      );
+      allow list: if isAdmin();
+      allow create: if isValidEmailId(emailId) &&
+        isAdmin() &&
+        isValidAdminAllowlist(incoming(), emailId) &&
+        incoming().addedByUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidEmailId(emailId) &&
+        isAdmin() &&
+        isValidAdminAllowlist(incoming(), emailId) &&
+        incoming().email == existing().email &&
+        incoming().addedByUid == existing().addedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role']);
+      allow delete: if isValidEmailId(emailId) && isAdmin();
+    }
+
+    // 2. Grade sections (Grades 4-9, separated create/update rules)
+    match /grades/{gradeId} {
+      allow get: if isValidId(gradeId);
+      allow list: if true;
+      allow create: if isValidId(gradeId) &&
+        gradeId.matches('^grade-[4-9]$') &&
+        isAdmin() &&
+        isValidGradeSection(incoming());
+      allow update: if isValidId(gradeId) &&
+        gradeId.matches('^grade-[4-9]$') &&
+        isAdmin() &&
+        isValidGradeSection(incoming()) &&
+        incoming().gradeNumber == existing().gradeNumber &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subtitle', 'description', 'focusArea', 'accentColor',
+          'externalResources', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(gradeId) && isAdmin();
+    }
+
+    // 3. Lessons (public read ONLY when published == true; admin full CRUD)
+    match /lessons/{lessonId} {
+      allow get: if isValidId(lessonId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(lessonId) &&
+        isAdmin() &&
+        isValidLesson(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(lessonId) &&
+        isAdmin() &&
+        isValidLesson(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'grade', 'category', 'topic', 'objectives', 'title', 'summary', 'content',
+          'durationMinutes', 'xpReward', 'difficulty', 'published',
+          'orderIndex', 'updatedAt', 'imageUrl', 'videoUrl',
+          'downloadUrl', 'downloadLabel', 'externalUrl', 'externalPlatform', 'simulatorId'
+        ]);
+      allow delete: if isValidId(lessonId) && isAdmin();
+    }
+
+    // 4. Additional Materials Library (public read ONLY when published == true; admin full CRUD)
+    match /materials/{materialId} {
+      allow get: if isValidId(materialId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(materialId) &&
+        isAdmin() &&
+        isValidMaterial(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(materialId) &&
+        isAdmin() &&
+        isValidMaterial(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'grade', 'subject', 'topic', 'fileType', 'title', 'description',
+          'url', 'thumbnailUrl', 'uploadDate', 'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(materialId) && isAdmin();
+    }
+
+    // 5. Quizzes (public read ONLY when published == true; admin full CRUD)
+    match /quizzes/{quizId} {
+      allow get: if isValidId(quizId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(quizId) &&
+        isAdmin() &&
+        isValidQuiz(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(quizId) &&
+        isAdmin() &&
+        isValidQuiz(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'grade', 'subject', 'topic', 'difficulty', 'timeLimitMinutes', 'passingScorePercent',
+          'title', 'description', 'xpReward', 'published', 'questions', 'updatedAt'
+        ]);
+      allow delete: if isValidId(quizId) && isAdmin();
+    }
+
+    // 6. Challenge Center (public read ONLY when published == true; admin full CRUD)
+    match /challenges/{challengeId} {
+      allow get: if isValidId(challengeId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(challengeId) &&
+        isAdmin() &&
+        isValidChallenge(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(challengeId) &&
+        isAdmin() &&
+        isValidChallenge(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'grade', 'category', 'challengeFormat', 'difficulty', 'estimatedMinutes',
+          'title', 'shortDescription', 'prompt', 'instructions', 'objectives', 'steps',
+          'starterCode', 'imageUrl', 'videoUrl', 'externalUrl', 'externalPlatform',
+          'resourceUrl', 'resourceLabel', 'expectedResult',
+          'hints', 'answerType', 'options', 'correctAnswer',
+          'explanation', 'xpReward', 'badgeName', 'isDaily', 'isWeekly',
+          'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(challengeId) && isAdmin();
+    }
+
+    // 7. Parent Reports (strict admin-only access; ZERO public reads)
+    match /parentReports/{reportId} {
+      allow get: if isValidId(reportId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(reportId) &&
+        isAdmin() &&
+        isValidParentReport(incoming(), reportId) &&
+        incoming().importedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId) &&
+        isAdmin() &&
+        isValidParentReport(incoming(), reportId) &&
+        incoming().id == existing().id &&
+        incoming().importedByUid == existing().importedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentName', 'studentUsername', 'grade', 'classGroup', 'courseName',
+          'activities', 'completedCount', 'incompleteCount', 'progressPercent',
+          'lastActivityDate', 'teacherNote', 'activeCodeHash', 'codeHint',
+          'revoked', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // 8. Parent Access Codes (SHA-256 hash keys; strict admin-only access; relational check on parentReports)
+    match /parentAccessCodes/{codeHash} {
+      allow get: if isValidSha256(codeHash) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidSha256(codeHash) &&
+        isAdmin() &&
+        isValidParentAccessCode(incoming(), codeHash) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/parentReports/$(incoming().reportId));
+      allow update: if isValidSha256(codeHash) &&
+        isAdmin() &&
+        isValidParentAccessCode(incoming(), codeHash) &&
+        incoming().codeHash == existing().codeHash &&
+        incoming().reportId == existing().reportId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'updatedAt']);
+      allow delete: if isValidSha256(codeHash) && isAdmin();
+    }
+
+    // 9. Site Settings (single public doc siteConfig for get; admin-only write; no public list; no delete)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'siteConfig' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId) &&
+        settingId == 'siteConfig' &&
+        isAdmin() &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) &&
+        settingId == 'siteConfig' &&
+        isAdmin() &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'schoolName', 'schoolLogoUrl', 'academicYear', 'enabledGrades',
+          'announcementEnabled', 'announcementTitle', 'announcementText',
+          'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

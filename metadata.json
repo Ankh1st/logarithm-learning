@@ -1,0 +1,6 @@
+{
+  "name": "LOGARITHM LEARNING",
+  "description": "Логарифм сургуулийн 4–9 дүгээр ангийн сурагчдад зориулсан тоглоомын хэв маягийн цахим сургалтын систем.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

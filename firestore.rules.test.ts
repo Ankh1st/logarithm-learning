@@ -1,0 +1,103 @@
+/**
+ * Security Rule Verification Spec for LOGARITHM LEARNING
+ * Documents the 12 Dirty Dozen adversarial test payloads expected to fail with PERMISSION_DENIED.
+ */
+
+export const DIRTY_DOZEN_PAYLOADS = [
+  {
+    id: 1,
+    name: 'Unauthenticated Lesson Create',
+    targetPath: 'lessons/test-unauth-lesson',
+    auth: null,
+    payload: { grade: 5, category: 'lesson', title: 'Hack', published: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 2,
+    name: 'Unverified Admin Email Spoof',
+    targetPath: 'lessons/test-spoof',
+    auth: { uid: 'spoof-1', email: 'ankhbayar2nk6@moes.edu.mn', email_verified: false },
+    payload: { grade: 5, category: 'lesson', title: 'Spoofed' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 3,
+    name: 'Self-Assigned Admin Escalation',
+    targetPath: 'admins/regular-user-uid',
+    auth: { uid: 'regular-user-uid', email: 'student@example.com', email_verified: true },
+    payload: { uid: 'regular-user-uid', email: 'student@example.com', displayName: 'Student', role: 'admin' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 4,
+    name: 'Shadow Field Injection on Lesson',
+    targetPath: 'lessons/shadow-test',
+    auth: { uid: 'admin-uid', email: 'ankhbayar2nk6@moes.edu.mn', email_verified: true },
+    payload: { grade: 4, category: 'lesson', title: 'Valid', isSuperFeatured: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 5,
+    name: 'Out-of-Range Grade Number',
+    targetPath: 'lessons/bad-grade',
+    auth: { uid: 'admin-uid', email: 'ankhbayar2nk6@moes.edu.mn', email_verified: true },
+    payload: { grade: 12, category: 'lesson', title: 'Invalid Grade' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 6,
+    name: 'Oversized Content String (Denial of Wallet)',
+    targetPath: 'lessons/huge-content',
+    auth: { uid: 'admin-uid', email: 'ankhbayar2nk6@moes.edu.mn', email_verified: true },
+    payload: { grade: 6, category: 'lesson', content: 'A'.repeat(25000) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 7,
+    name: 'Author UID Spoofing',
+    targetPath: 'lessons/spoof-author',
+    auth: { uid: 'admin-uid', email: 'ankhbayar2nk6@moes.edu.mn', email_verified: true },
+    payload: { grade: 6, authorUid: 'another-teacher-uid' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 8,
+    name: 'Client-Forged Timestamp',
+    targetPath: 'lessons/forged-time',
+    auth: { uid: 'admin-uid', email: 'ankhbayar2nk6@moes.edu.mn', email_verified: true },
+    payload: { grade: 7, createdAt: new Date('2020-01-01T00:00:00Z') },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 9,
+    name: 'Unauthenticated Draft Read (Lessons/Materials/Quizzes/Challenges)',
+    targetPath: 'materials/draft-mat-1',
+    auth: null,
+    operation: 'get (where published == false)',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 10,
+    name: 'Direct Client Parent Report / Code Hash Read or Enumeration',
+    targetPath: 'parentReports/rep-g6-1',
+    auth: null,
+    operation: 'get & list on parentReports / parentAccessCodes',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 11,
+    name: 'Orphan Parent Access Code Creation & SiteSettings Enumeration',
+    targetPath: 'parentAccessCodes/' + 'a'.repeat(64),
+    auth: { uid: 'admin-uid', email: 'ankhbayar2nk6@moes.edu.mn', email_verified: true },
+    operation: 'create without existing parentReports doc OR public list on settings',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 12,
+    name: 'Immutable Field Tampering & SiteSettings Deletion',
+    targetPath: 'settings/siteConfig',
+    auth: { uid: 'admin-uid', email: 'ankhbayar2nk6@moes.edu.mn', email_verified: true },
+    operation: 'delete',
+    expected: 'PERMISSION_DENIED',
+  },
+] as const;
