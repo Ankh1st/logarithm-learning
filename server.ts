@@ -2,7 +2,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { getApps, initializeApp, type App as FirebaseAdminApp } from 'firebase-admin/app';
+import {
+  applicationDefault,
+  getApps,
+  initializeApp,
+  type App as FirebaseAdminApp,
+} from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
@@ -45,9 +50,19 @@ function loadFirebaseAppletConfig(): FirebaseAppletConfig {
 }
 
 function getOrInitAdminApp(projectId: string): FirebaseAdminApp {
-  const existing = getApps().find((a) => a.name === 'logarithm-server');
+  const existing = getApps().find(
+    (app) => app.name === 'logarithm-server'
+  );
+
   if (existing) return existing;
-  return initializeApp({ projectId }, 'logarithm-server');
+
+  return initializeApp(
+    {
+      credential: applicationDefault(),
+      projectId,
+    },
+    'logarithm-server'
+  );
 }
 
 export function sha256Hex(value: string): string {
